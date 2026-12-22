@@ -48,9 +48,11 @@ jobs:
           node-version: "24"
           cache: npm
 
+      # npm install, not npm ci: npm on Windows leaves Linux-only optional packages (@emnapi/*) out of the lock file,
+      # which npm ci on Linux refuses; install fills them in
       - name: Install packages
         if: steps.window.outputs.go == 'true'
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       # public endpoints only: once every language has this week's version, the rest of the week's runs stop here
       - name: Which languages are behind
