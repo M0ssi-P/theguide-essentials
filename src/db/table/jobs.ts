@@ -79,7 +79,7 @@ export type UpdateResult =
  * Brings [lang]'s published database up to branham.org's version through every jump file in between, in order (a
  * database several weeks behind takes them all at once). Throws JobError 409 when the chain is broken: rebuild then.
  */
-export async function updateTable(lang: string, opts: { dryRun?: boolean; catalog?: Record<string, SourceInfo> } = {}): Promise<UpdateResult> {
+export async function updateTable(lang: string, opts: { dryRun?: boolean; redo?: boolean; catalog?: Record<string, SourceInfo> } = {}): Promise<UpdateResult> {
     const table = new Table()
     const language = languageOf(table, lang)
     const entry = (opts.catalog ?? (await fetchCatalog(table)))[language.iso63903!]
@@ -87,7 +87,8 @@ export async function updateTable(lang: string, opts: { dryRun?: boolean; catalo
 
     const pointer = await getLatestPointer('table', entry.language)
     if (!pointer?.source) throw new JobError(404, 'No published DB, run /init-db first')
-    const fromVersion = pointer.source.version
+    // redo: applies the latest jump file again over a database already at that version (to repair a bad run)
+    const fromVersion = opts.redo && pointer.source.version >= entry.version ? entry.version - 1 : pointer.source.version
     if (fromVersion >= entry.version) return { status: 'up-to-date', version: fromVersion }
 
     const chain = buildJumpChain((entry.infobaseJumpFiles ?? []) as JumpFile[], fromVersion, entry.version)

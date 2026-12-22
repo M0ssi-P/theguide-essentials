@@ -74,12 +74,13 @@ export async function readJumpDateCodes(
     await fsp.writeFile(tempDbPath, await xz.decompress(xzData))
     const jumpDb = new Database(tempDbPath, { readonly: true })
     try {
-        const rows = jumpDb
-            .prepare(
-                `SELECT sermon_code_id FROM foreign_sermon_changes
-                 UNION SELECT sermon_code_id FROM foreign_new_sermon_translation`
-            )
-            .all() as { sermon_code_id: string }[]
+        // translations list their changes in foreign_* tables; English (the source text) in sermon_operations
+        const has = (t: string) => !!jumpDb.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(t)
+        const sql = has('foreign_sermon_changes')
+            ? `SELECT sermon_code_id FROM foreign_sermon_changes` +
+              (has('foreign_new_sermon_translation') ? ` UNION SELECT sermon_code_id FROM foreign_new_sermon_translation` : '')
+            : `SELECT DISTINCT sermon_code_id FROM sermon_operations`
+        const rows = jumpDb.prepare(sql).all() as { sermon_code_id: string }[]
         return new Set(
             rows.map((r) => r.sermon_code_id.split('_')[0].toLowerCase())
         )

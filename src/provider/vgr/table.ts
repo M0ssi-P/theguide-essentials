@@ -49,6 +49,9 @@ export default class Table extends TableParser {
         'Content-Type': 'application/json',
     }
 
+    // table.branham.org turns away requests whose referer is another host ("Cross-site request validation failed")
+    private readonly tableHeader = { ...this.header, referer: `${this.tUrl}/`, origin: this.tUrl }
+
     override getAllLanguages(): ILanguage[] {
         const unformatedLanguage: LanguageRoot[] = JSON.parse(languageJson)
 
@@ -81,7 +84,7 @@ export default class Table extends TableParser {
                 `${this.tUrl}/rest/index/allSermons`,
                 {
                     method: 'POST',
-                    headers: this.header,
+                    headers: this.tableHeader,
                     data: JSON.stringify(reqBody),
                 }
             ).then((r) => r.data as Promise<IRepoSERMONS>)
@@ -153,7 +156,8 @@ export default class Table extends TableParser {
                 }
             })
         } catch (e) {
-            console.error(e)
+            // without the list every sermon would be rebuilt from the index alone (no date, place or ids): stop instead
+            throw new Error(`Couldn't read ${targetLangCode}'s sermon list from table.branham.org: ${(e as Error).message}`)
         }
 
         return promises
@@ -316,7 +320,7 @@ export default class Table extends TableParser {
                 `${this.tUrl}/rest/sermons/sermonRequest`,
                 {
                     method: 'POST',
-                    headers: this.header,
+                    headers: this.tableHeader,
                     data: JSON.stringify(payload),
                 }
             ).then((r) => r.data as ISermonResponse)

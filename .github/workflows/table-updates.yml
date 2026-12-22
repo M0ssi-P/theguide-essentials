@@ -15,6 +15,10 @@ on:
         description: "ISO 639-3 codes, comma-separated (e.g. eng,swa). Empty for every published language."
         required: false
         default: ""
+      redo:
+        description: "Also redo the latest update of these (e.g. swa), though they're up to date"
+        required: false
+        default: ""
 
 # one run at a time, so two never write the same database
 concurrency:
@@ -27,6 +31,7 @@ jobs:
     timeout-minutes: 340
     env:
       LANGS: ${{ github.event.inputs.langs }}
+      REDO: ${{ github.event.inputs.redo }}
     steps:
       - name: Friday to Monday in Sydney
         id: window
