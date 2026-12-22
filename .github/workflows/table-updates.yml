@@ -1,0 +1,78 @@
+name: Update the Table
+
+# Brings every published Table language (db/table/<iso3>.db.gz + .latest.json on the file store) up to branham.org's
+# version, through tools/update-tables.ts: the same code as the server's /update-db, catching up several versions at
+# once, or rebuilding a language in full when its jump files no longer line up. The apps compare .latest.json and
+# download the new copy.
+on:
+  schedule:
+    # Friday to Monday in Sydney, every 3 hours. GitHub runs in UTC (Sydney is UTC+10 in winter, UTC+11 in summer),
+    # so this fires Thursday to Monday UTC and the first step skips the runs outside Friday-Monday in Sydney.
+    - cron: "0 */3 * * 4,5,6,0,1"
+  workflow_dispatch:
+    inputs:
+      langs:
+        description: "ISO 639-3 codes, comma-separated (e.g. eng,swa). Empty for every published language."
+        required: false
+        default: ""
+
+# one run at a time, so two never write the same database
+concurrency:
+  group: table-updates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      LANGS: ${{ github.event.inputs.langs }}
+    steps:
+      - name: Friday to Monday in Sydney
+        id: window
+        run: |
+          dow=$(TZ=Australia/Sydney date +%u)
+          go=false
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$dow" -ge 5 ] || [ "$dow" = 1 ]; then go=true; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          [ "$go" = true ] || echo "Not Friday to Monday in Sydney ($(TZ=Australia/Sydney date)), skipping."
+
+      - name: Checkout repo
+        if: steps.window.outputs.go == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        if: steps.window.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install packages
+        if: steps.window.outputs.go == 'true'
+        run: npm ci
+
+      # public endpoints only: once every language has this week's version, the rest of the week's runs stop here
+      - name: Which languages are behind
+        id: check
+        if: steps.window.outputs.go == 'true'
+        run: node tools/update-tables.ts --check
+
+      - name: Set up .NET (reads branham.org's search index)
+        if: steps.check.outputs.behind != ''
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build LuceneDump
+        if: steps.check.outputs.behind != ''
+        run: dotnet build lucene-dump/LuceneDump.csproj -c Release
+
+      - name: Update and publish
+        if: steps.check.outputs.behind != ''
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: LANGS="${{ steps.check.outputs.behind }}" node tools/update-tables.ts

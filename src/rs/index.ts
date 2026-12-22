@@ -1,6 +1,10 @@
+import { liveRoute } from './live'
+export { LiveRoom } from './live'
+
 export interface Env {
     BUCKET: R2Bucket
     ADMIN_TOKEN: string
+    LIVE: DurableObjectNamespace
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' }
@@ -379,6 +383,10 @@ export default {
             return new Response(null, { headers: CORS_HEADERS })
 
         try {
+            // read-along over the internet: one WebSocket room per join code
+            if (pathname.startsWith('/live/') && method === 'GET')
+                return await liveRoute(request, env, pathname.slice('/live/'.length))
+
             if (pathname === '/table/db/kinds' && method === 'GET')
                 return await dbKinds(env)
 

@@ -9,7 +9,8 @@ const execFileAsync = promisify(execFile)
 
 const XOR_KEY = 155
 
-export const LUCENE_DUMP_EXE = 'lucene-dump/bin/Release/net8.0/LuceneDump.exe'
+// the .NET build is LuceneDump.exe on Windows and a plain LuceneDump on Linux (GitHub Actions)
+export const LUCENE_DUMP_EXE = 'lucene-dump/bin/Release/net8.0/LuceneDump' + (process.platform === 'win32' ? '.exe' : '')
 
 export interface PipelineOptions {
     zipUrl: string

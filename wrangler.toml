@@ -13,3 +13,12 @@ bucket_name = "theguide-files"
 # (never commit the actual token — this file only declares the binding name)
 [vars]
 # ADMIN_TOKEN is set via `wrangler secret put ADMIN_TOKEN`, not here.
+
+# Read-along over the internet: one Durable Object room per live join code (src/rs/live.ts).
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveRoom"
+
+[[migrations]]
+tag = "v1-live"
+new_sqlite_classes = ["LiveRoom"]
